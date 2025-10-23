@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أداة مراجعة العهد القديم (شاملة)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+
+        :root {
+            --primary-color: #005f73;
+            --secondary-color: #0a9396;
+            --background-color: #f0f4f8;
+            --text-color: #333;
+            --correct-color: #4CAF50;
+            --card-bg: #fff;
+            --border-color: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .review-container {
+            background-color: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 600px;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        .card {
+            padding: 2.5rem;
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        #question-counter {
+            font-size: 0.9rem;
+            color: #777;
+            margin-bottom: 1rem;
+        }
+
+        #question-text {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            line-height: 1.6;
+        }
+
+        #answer-container {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-out;
+        }
+        
+        #answer-container.visible {
+             max-height: 200px;
+        }
+
+        #answer-text {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--correct-color);
+            background-color: #f9f9f9;
+            border: 1px dashed var(--correct-color);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        #reveal-btn {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 1rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        #reveal-btn:hover {
+            background-color: var(--primary-color);
+        }
+        
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .nav-btn {
+            background-color: #f0f0f0;
+            border: none;
+            color: var(--text-color);
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 50%;
+            transition: background-color 0.3s;
+        }
+        
+        .nav-btn:hover:not(:disabled) {
+            background-color: #e0e0e0;
+        }
+        
+        .nav-btn:disabled {
+            background-color: #f9f9f9;
+            color: #aaa;
+            cursor: not-allowed;
+        }
+        
+        #prev-btn {
+            border-left: 1px solid var(--border-color);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="review-container" id="review">
+        <div class="card">
+            <div id="question-counter">سؤال 1</div>
+            <h2 id="question-text">نص السؤال</h2>
+            <div id="answer-container">
+                <p id="answer-text">نص الإجابة</p>
+            </div>
+        </div>
+        <div class="controls">
+            <button id="reveal-btn">إظهار الإجابة</button>
+            <div class="navigation">
+                 <button class="nav-btn" id="next-btn">السؤال التالي</button>
+                 <button class="nav-btn" id="prev-btn">السؤال السابق</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // دمج جميع الأسئلة من ملفات PDF الثلاثة
+        const reviewData = [
+            // --- أسئلة الأسفار الشعرية ---
+            { question: "ما هي مكانة سفر يشوع بن سيراخ؟", answer: "من الأسفار القانونية الثانية ويصنف من أسفار الحكمة." },
+            { question: "من أسفار الحكمة:", answer: "الجامعة، أيوب، الأمثال." },
+            { question: "بماذا أشار أيوب في سفره للمسيح؟", answer: "بالبحث عن وسيط والحاجة إلى فادٍ." },
+            { question: "كم عدد المزامير التي كتبها داود النبي؟", answer: "٧٤ مزمور." },
+            { question: "كم عدد مزامير المصاعد؟", answer: "١٥ مزمور (تبدأ من مزمور ١٢٠)." },
+            { question: "ما معنى كلمة 'شجوية' في المزامير؟", answer: "ترنيمة حزينة." },
+            { question: "كم عدد الأمثال التي كتبها سليمان الحكيم في سفر الأمثال؟", answer: "حوالي ٦٠٠ مثل." },
+            { question: "ما هي الفكرة الرئيسية في سفر الأمثال؟", answer: "مخافة الله." },
+            { question: "آية 'مَخَافَةُ الرَّبِّ رَأْسُ الْمَعْرِفَةِ' هي مفتاح أي سفر؟", answer: "سفر الأمثال." },
+            { question: "كم عدد الأسفار التي كتبها الملك سليمان؟", answer: "ثلاثة أسفار (أمثال، جامعة، نشيد الأنشاد)." },
+            { question: "في أي سفر نجد آية 'أَجْذِبْنِي وَرَاءَكَ فَنَجْرِي'؟", answer: "سفر نشيد الأنشاد." },
+            { question: "يعتقد ان ايوب كان يهوديا من زمن الآباء الأوليين.", answer: "صح." },
+            { question: "أهتم سفر أيوب بقضية 'لماذا يتألم الأشرار'؟", answer: "خطأ (لماذا يتألم الأبرار)." },
+            { question: "يعتبر البعض سفر أيوب هو أقدم سفر في الوجود.", answer: "صح." },
+            { question: "موسى النبي هو من بين كتاب سفر المزامير.", answer: "صح." },
+            { question: "كلمة 'الحكمة' الواردة بسفر الامثال تعني في ذاتها 'اللوغوس' أو الله المتجسد.", answer: "صح." },
+            { question: "هل وجه سليمان سفر الامثال الي ابنه يربعام؟", answer: "خطأ." },
+            { question: "هل اسم سفر 'الجامعة' يعني مكان تعليم للدراسات العليا؟", answer: "خطأ." },
+            { question: "آية 'اتَّقِ اللهَ وَاحْفَظْ وَصَايَاهُ' هي إحدى أهم رسائل سفر الجامعة.", answer: "صح." },
+            { question: "هل تأثر سليمان بفترة زيغانه وراء الزوجات الاجنبيات في كتابته لسفر نشيد الانشاد؟", answer: "خطأ." },
+            { question: "يعتبر سفر نشيد الانشاد قدس أقداس كتابات سليمان الملك.", answer: "صح." },
+            { question: "ما هو الجاهل في سفر الأمثال؟", answer: "كل ما سبق (الخاطئ، المخاصم، المستهزئ، المندفع)." },
+            { question: "إلى ماذا تشير 'الحكمة' المجسدة في سفر الأمثال؟", answer: "أقنوم الحكمة أي السيد المسيح." },
+            { question: "ما هو ملخص سفر الجامعة؟", answer: "لا معنى للحياة بدون المسيح." },
+            { question: "ما المقصود بكلمة 'باطل' في سفر الجامعة؟", answer: "الحياة عاجزة لا تشبع (بدون الله)." },
+            
+            // --- أسئلة أسفار الأنبياء (من PDF 1 و 3) ---
+            { question: "متى عاش داود النبي؟", answer: "حوالي 1000 ق.م." },
+            { question: "من هم الأنبياء الذين تنبأوا لمملكة إسرائيل الشمالية؟", answer: "عاموس وهوشع." },
+            { question: "من هو قائد الفوج الأول العائد من السبي؟", answer: "زربابل." },
+            { question: "من هو النبي الذي يُدعى 'النبي الانجيلي' لكثرة نبواته عن المسيح؟", answer: "إشعياء." },
+            { question: "ما هو أكثر سفر اقتبس منه العهد الجديد (حوالي 66 اقتباس)؟", answer: "سفر إشعياء." },
+            { question: "من من الأنبياء رأى صورة العرش الإلهي؟", answer: "إشعياء وحزقيال." },
+            { question: "ما هي الخطأ الذي ارتكبه حزقيا الملك؟", answer: "كشف وأطلع الأعداء على أسرار بيته." },
+            { question: "من هم الأنبياء المعاصرون لإشعياء؟", answer: "هوشع وميخا." },
+            { question: "ما هو اللقب المفضل عند إشعياء لله؟", answer: "كلاهما (رب الجنود، وقدوس إسرائيل)." },
+            { question: "في أي سفر نجد إشارة واضحة للثالوث في آية 'وَالآنَ السَّيِّدُ الرَّبُّ أَرْسَلَنِي وَرُوحُهُ'؟", answer: "سفر إشعياء." },
+            { question: "أين وردت نبوة 'هَا الْعَذْرَاءُ تَحْبَلُ وَتَلِدُ ابْنًا'؟", answer: "سفر إشعياء (الإصحاح 7)." },
+            { question: "من هو النبي الوحيد الذي تنبأ بأن السبي سيستمر 70 سنة؟", answer: "إرميا." },
+            { question: "من هو 'النبي الباكي' قائل 'يَا لَيْتَ رَأْسِي مَاءً'؟", answer: "إرميا." },
+            { question: "من هو النبي الذي تميز بقوله 'هكَذَا يَقُولُ الرَّبُّ'؟", answer: "حزقيال." },
+            { question: "في أي سفر نجد آية 'إِنَّهُ مِنْ إِحْسَانَاتِ الرَّبِّ أَنَّنَا لَمْ نَفْنَ'؟", answer: "سفر مراثي إرميا." },
+            { question: "ما معنى اسم 'حزقيال'؟", answer: "الله يقوي." },
+            { question: "من هم الأنبياء الذين كانوا من سبط لاوي؟", answer: "إرميا وحزقيال." },
+            { question: "ما معنى اسم 'دانيال'؟", answer: "الله قاضي." },
+            { question: "من هو الملك الذي نبه روحه الرب لعودة المسبيين؟", answer: "كورش." },
+            { question: "من هو الملك الذي ألقى دانيال في جب الأسود؟", answer: "داريوس." },
+            { question: "بأي لغات كُتب سفر دانيال؟", answer: "كلا من اللغتين (العبرية والآرامية)." },
+            { question: "من هو النبي الذي جعل حياته وزواجه من امرأة خاطئة كمثال لتعامل الله؟", answer: "هوشع." },
+            { question: "من هي ابنة هوشع التي تُرجم اسمها 'ليست محبوبة'؟", answer: "لورحامة." },
+            { question: "أي سفر انفرد بنبوة حلول الروح القدس على كل جسد؟", answer: "سفر يوئيل (يُدعى 'نبي العنصرة')." },
+            { question: "من هو النبي الذي لُقب بـ 'نبي يوم الرب'؟", answer: "يوئيل." },
+            { question: "أي سفر مرتبط بكارثة الجراد؟", answer: "سفر يوئيل." },
+            { question: "من هو النبي الذي كان راعي غنم وجاني جميز؟", answer: "عاموس." },
+            { question: "من هو النبي الذي ذكر أنهم 'باعوا البار بالفضة'؟", answer: "عاموس." },
+            { question: "من هم الأنبياء الذين اشتهروا بالرؤى؟", answer: "عاموس وزكريا." },
+            { question: "من هو كاهن بيت إيل الذي قاوم عاموس؟", answer: "أمصيا." },
+            { question: "ما هو أقصر سفر في العهد القديم؟", answer: "سفر عوبيديا." },
+            { question: "ما هما السفران اللذان اهتما بمدينة نينوى (توبتها وسقوطها)؟", answer: "يونان وناحوم." },
+            { question: "من هو النبي القروي الفقير الذي قال 'لكِنَّنِي أَنَا مَلآنٌ قُوَّةَ رُوحِ الرَّبِّ'؟", answer: "ميخا." },
+            { question: "من هو النبي الذي تكلم عن 'المولود في بيت لحم'؟", answer: "ميخا (الإصحاح الخامس)." },
+            { question: "ما هو مضمون سفر حبقوق؟", answer: "الرب يحتضن النفس الواقفة على المرصد." },
+            { question: "ما هما السفران اللذان اتسما بقبول الله للحوار؟", answer: "حبقوق وملاخي." },
+            { question: "في أي سفر نجد آية 'الرَّبُّ إِلهُكِ فِي وَسَطِكِ جَبَّارٌ. يُخَلِّصُ'؟", answer: "سفر صفنيا." },
+            { question: "من هم 'أنبياء الرجاء' (ما بعد السبي)؟", answer: "ملاخي، حجي، زكريا." },
+            { question: "من هو النبي الذي شجع الشعب على بناء الهيكل قائلاً 'لِي الْفِضَّةُ وَلِي الذَّهَبُ'؟", answer: "حجي." },
+            { question: "من هو النبي صاحب رؤيا 'مَنْ يَمَسُّكُمْ يَمَسُّ حَدَقَةَ عَيْنِهِ'؟", answer: "زكريا." },
+            { question: "من هو النبي الذي رأى المسيح قادمًا على أتان وجحش ابن أتان؟", answer: "زكريا." },
+            { question: "ما هو عنوان سفر ملاخي؟", answer: "أَحْبَبْتُكُمْ، يَقُولُ الرَّبُّ." },
+            { question: "في نبوة من نجد إشارة للمسيح 'تراءى على الأرض وتردد بين البشر'؟", answer: "باروخ." },
+            { question: "هل إرميا ودانيال كلاهما من أنبياء قبل السبي؟", answer: "خطأ." },
+            { question: "كانت نبوة يونان وناحوم لأهل نينوى.", answer: "صح." },
+            { question: "معنى كلمة 'إشعياء' هو 'خلاص الرب'.", answer: "صح." },
+            { question: "هل مات النبي إشعياء شهيدًا بالرجم أثناء السبي؟", answer: "خطأ." },
+            { question: "ينقسم سفر إشعياء إلى قسمين (1-39) و (40-66).", answer: "صح." },
+            { question: "هل رأى إشعياء السيد جالسًا على كرسي إشارة إلى الله الآب؟", answer: "خطأ (إشارة للابن)." },
+            { question: "هل آية 'لأَنَّهُ يُولَدُ لَنَا وَلَدٌ...' وردت في إشعياء 9؟", answer: "صح." },
+            { question: "معنى اسم 'إرميا' هو 'الرب يؤسس أو يثبت'.", answer: "صح." },
+            { question: "هل استشهد إرميا بالرجم من اليهود وتباركت بدمائه أرض مصر؟", answer: "صح." },
+            { question: "هل تزوج إرميا وأنجب طفلين؟", answer: "خطأ (لم يتزوج)." },
+            { question: "إرميا يشبه السيد المسيح إذ خانه خاصته وبنو وطنه.", answer: "صح." },
+            { question: "سفر المراثي عبارة عن خمس إصحاحات.", answer: "صح." },
+            { question: "عاش وتنبأ حزقيال ودانيال في نفس الزمن (زمن السبي).", answer: "صح." },
+            { question: "هل تنبأ دانيال وحدد بشدة ميعاد مجيء السيد المسيح وصلبه؟", answer: "صح." },
+            { question: "هل عاصر دانيال عودة المسبيين بقيادة زربابل وعزرا ونحميا؟", answer: "خطأ." },
+            { question: "هل كان دانيال ضمن المجموعة الثالثة التي تم سبيها إلى بابل؟", answer: "خطأ." },
+            { question: "هل عزرا بنى أسوار أورشليم ونحميا وضع أساس الهيكل؟", answer: "خطأ (العكس، ونحميا بنى الأسوار)." },
+            { question: "يُظهر دانيال قوة وبركة الحياة التي تُعاش من أجل الله.", answer: "صح." },
+            { question: "هل حمل هوشع وعاموس رسالة تحذير لمملكة يهوذا (الجنوب)؟", answer: "خطأ (للمملكة الشمالية)." },
+            { question: "رسالة هوشع كانت رسالة حب، بينما عاموس كانت كلماته شديدة الوطأة.", answer: "صح." },
+            { question: "سفر هوشع يحمل حب الله للنفس الخائنة ويعطي الرجاء.", answer: "صح." },
+            { question: "معنى 'يزرعيل' أن الذي يزرعه الإنسان إياه يحصد.", answer: "صح." },
+            { question: "معاناة هوشع الشخصية جعلته أكثر إدراكًا لحزن الله على خطية إسرائيل.", answer: "صح." },
+            { question: "معنى اسم 'يوئيل' هو 'الرب هو الله'.", answer: "صح." },
+            { question: "هل تنبأ يوئيل في عهد الملك يواش؟", answer: "صح." },
+            { question: "معنى اسم 'عاموس' هو 'حامل ثقل'.", answer: "صح." },
+            { question: "ارتبطت نبوة عاموس بالزلزال، ويوئيل بالجراد، وناحوم بالطوفان.", answer: "صح." },
+            { question: "رسالة سفر عوبيديا هي سقوط كل متكبر.", answer: "صح." },
+            { question: "معنى كلمة 'عوبيديا' هو 'خادم الرب'.", answer: "صح." },
+            { question: "هل يُعتقد أن يونان النبي هو الطفل الذي أقامه إليشع من الموت؟", answer: "خطأ (إيليا)." },
+            { question: "مراحم الرب تشمل الجميع كما نرى في سفر يونان.", answer: "صح." },
+            { question: "هل كان يونان النبي يتصف بالإيمان والتواضع الشديد؟", answer: "خطأ." },
+            { question: "هل سفر ناحوم كُتب قبل سفر يونان؟", answer: "خطأ." },
+            { question: "'وَيْلٌ لِمَدِينَةِ الدِّمَاءِ' هو مضمون سفر ناحوم.", answer: "صح." },
+            { question: "مشكلة أنبياء ما بعد السبي كانت الحاجة لتشجيع الشعب.", answer: "صح." },
+            { question: "سفر زكريا هو مجموعة من الرؤى المشجعة ونبوات عن المسيح.", answer: "صح." },
+            { question: "هل تنبأ ملاخي عن يوحنا المعمدان كملاك يعد الطريق؟", answer: "صح." },
+            { question: "آية 'هَاتُوا جَمِيعَ الْعُشُورِ' وردت في سفر ملاخي.", answer: "صح." },
+            { question: "باروخ النبي هو تلميذ إرميا.", answer: "صح." },
+            { question: "هل حجي ويوئيل وزكريا هم أنبياء الرجاء؟", answer: "خطأ (حجي وزكريا وملاخي)." },
+            { question: "نبوءة حجي تدور حول رفض الكسل الروحي واليأس.", answer: "صح." },
+            { question: "هل يُطلق على ملاخي 'نبي الحوار'؟", answer: "صح." },
+            { question: "هل آية 'لِي الْفِضَّةُ وَلِي الذَّهَبُ' وردت في سفر ملاخي؟", answer: "خطأ (في سفر حجي)." },
+            { question: "هل آية 'هَاتُوا الْعُشُورَ' جاءت في سفر زكريا؟", answer: "خطأ (في سفر ملاخي)." },
+            { question: "هل تنبأ ملاخي عن دخول الرب راكبًا على أتان؟", answer: "خطأ (زكريا)." },
+            { question: "هل كتب يوئيل نبوته مؤرخة؟", answer: "خطأ (لم تكن مؤرخة)." },
+            { question: "هل أوضح الإصحاح الأول من يوئيل تدرج فعل الخطية وتدرج التأديب؟", answer: "صح." },
+            { question: "هل كان حبقوق مشتكيًا مثل يونان (الذي كان يتذمر)؟", answer: "صح." },
+            { question: "هل يحمل اسم صفنيا انعكاسًا لعمل المسيح الكفاري؟", answer: "صح." },
+            { question: "هل نجد في سفر صفنيا للمرة الأولى نبوءة ضد أشور؟", answer: "خطأ (ناحوم)." },
+            { question: "هل يختتم سفر عاموس بوعد بالرجاء والاستعادة؟", answer: "صح." },
+            { question: "هل ناحوم يتكلم عن كمال توبة أهل نينوى؟", answer: "خطأ (الحكم على أهل نينوى)." },
+            { question: "هل آية 'رَاقِبِ الطَّرِيقَ' هي من أقوال ميخا؟", answer: "خطأ (ناحوم)." },
+            { question: "هل تنبأ هوشع للمملكة الجنوبية (يهوذا)؟", answer: "خطأ (للمملكة الشمالية)." },
+            { question: "هل آية 'إِلَى مَتَى لا تَسْتَطِيعُونَ النَّقَاوَةَ؟' وردت في هوشع 8؟", answer: "صح." },
+            { question: "هل مات إرميا في بابل؟", answer: "خطأ (في مصر)." },
+            { question: "هل نبوءات إرميا مكتوبة بالترتيب الزمني؟", answer: "خطأ (بدون ترتيب زمني)." },
+            { question: "هل بدأ إرميا خدمته في عهد يوشيا؟", answer: "صح." },
+            { question: "في مثل التين، هل كان التين الجيد هو الرافض لترك أورشليم؟", answer: "خطأ (كان التين الجيد هو الذي ذهب للسبي)." },
+            { question: "هل الحقل الذي اشتراه إرميا إشارة للأبدية فقط؟", answer: "خطأ (إشارة للعودة من السبي والإيمان بها)." },
+            { question: "في سفر إرميا، هل معنى 'ساهر' في العبري هو 'لوز'؟", answer: "صح." },
+            { question: "هل أمر كورش بالعودة إشارة لخلاص المسيح؟", answer: "صح." },
+            { question: "هل كان مفهوم الخلاص في إشعياء منحصراً في السبي الآشوري؟", answer: "خطأ (الخلاص الأبدي بالمسيح)." },
+            { question: "هل كان 'شبنا' في سفر إشعياء رمزًا للسيد المسيح؟", answer: "خطأ (ألياقيم)." },
+            { question: "هل رجوع الشمس في أيام حزقيا إشارة لأن خلاص المسيح يشمل من رقدوا في العهد القديم؟", answer: "صح." },
+            { question: "ما معنى 'الرب المخلص'؟", answer: "إشعياء." },
+            { question: "ما هو محور نبوءة إشعياء؟", answer: "الخلاص." },
+            { question: "من من هؤلاء *لم* يعاصر إشعياء (يوثام، هوشع، آحاز، ميخا، آخاب)؟", answer: "آخاب." },
+            { question: "أين نجد رمزًا للإفخارستيا في سفر إشعياء (الجمرة)؟", answer: "الإصحاح ٦." },
+            { question: "في أي إصحاح من إشعياء نجد نبوءة مجيء المسيح لمصر؟", answer: "الإصحاح ١٩." },
+            { question: "أين نجد التعزيات الإلهية والعهد الجديد في إشعياء؟", answer: "الإصحاحات (٤٠ - ٦٦)." },
+            { question: "أي إصحاح في إشعياء يتحدث عن صلب وآلام المسيح؟", answer: "الإصحاح ٥٣." },
+            { question: "أين نجد نبوات عن سقوط الشيطان؟", answer: "إشعياء ١٤ وحزقيال ٢٨." }
+        ];
+
+
+        const questionEl = document.getElementById('question-text');
+        const answerTextEl = document.getElementById('answer-text');
+        const answerContainer = document.getElementById('answer-container');
+        const revealBtn = document.getElementById('reveal-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const counterEl = document.getElementById('question-counter');
+
+        let currentQuestionIndex = 0;
+
+        loadQuestion();
+
+        function loadQuestion() {
+            // إخفاء الإجابة للسؤال الجديد
+            answerContainer.classList.remove('visible');
+            revealBtn.textContent = 'إظهار الإجابة';
+            
+            const currentData = reviewData[currentQuestionIndex];
+            questionEl.textContent = currentData.question;
+            answerTextEl.textContent = currentData.answer;
+            
+            // تحديث رقم السؤال
+            counterEl.textContent = `سؤال ${currentQuestionIndex + 1} من ${reviewData.length}`;
+            
+            // تفعيل/تعطيل أزرار التنقل
+            prevBtn.disabled = currentQuestionIndex === 0;
+            nextBtn.disabled = currentQuestionIndex === reviewData.length - 1;
+        }
+
+        revealBtn.addEventListener('click', () => {
+            answerContainer.classList.toggle('visible');
+            if (answerContainer.classList.contains('visible')) {
+                revealBtn.textContent = 'إخفاء الإجابة';
+            } else {
+                revealBtn.textContent = 'إظهار الإجابة';
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentQuestionIndex < reviewData.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion();
+            }
+        });
+
+    </script>
+
+</body>
+</html>
+
